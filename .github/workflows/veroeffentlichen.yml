@@ -1,0 +1,101 @@
+# Stellt ein Release aus dem internen Repo qlik-extensions öffentlich bereit:
+# Actions > "Veröffentlichen" > Run workflow > Extension (und optional Version) eingeben.
+# Übernommen werden genau die ZIP und die Beschreibung des internen Releases.
+# Der Schlüssel INTERNAL_READ_TOKEN darf im internen Repo nur lesen.
+# Schreibrechte in diesem Repo haben nur die Owner.
+name: Veröffentlichen
+
+on:
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: "Ordnername der Extension (z. B. obds-quick-edit)"
+        required: true
+        type: string
+      version:
+        description: "Version, z. B. 1.2.1 (leer = neuestes internes Release dieser Extension)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  QUELLE: orangebusiness-qlik/qlik-extensions
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eingaben prüfen
+        env:
+          EXT: ${{ inputs.extension }}
+          VER: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Nur vom Branch main starten."; exit 1
+          fi
+          echo "$EXT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_.-]*$' || { echo "::error::Ungültiger Extension-Name: $EXT"; exit 1; }
+          if [ -n "$VER" ]; then
+            echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Version im Format X.Y.Z angeben, z. B. 1.2.1"; exit 1; }
+          fi
+
+      - name: Internes Release finden
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.INTERNAL_READ_TOKEN }}
+          EXT: ${{ inputs.extension }}
+          VER: ${{ inputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret INTERNAL_READ_TOKEN fehlt (Settings > Secrets and variables > Actions)."; exit 1
+          fi
+          if [ -n "$VER" ]; then
+            TAG="$EXT/v$VER"
+            gh release view "$TAG" --repo "$QUELLE" --json tagName >/dev/null \
+              || { echo "::error::Internes Release $TAG nicht gefunden (oder Schlüssel abgelaufen)."; exit 1; }
+          else
+            TAG=$(gh release list --repo "$QUELLE" --limit 200 --json tagName,createdAt \
+                  | jq -r --arg p "$EXT/v" '[.[] | select(.tagName | startswith($p))] | sort_by(.createdAt) | last | .tagName // empty')
+            [ -n "$TAG" ] || { echo "::error::Kein internes Release für $EXT gefunden."; exit 1; }
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG##*/v}" >> "$GITHUB_OUTPUT"
+          echo "Gefunden: $TAG"
+
+      - name: Schon öffentlich?
+        id: da
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::$TAG ist bereits öffentlich, nichts geändert."
+            echo "ja=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: ZIP und Beschreibung holen
+        if: steps.da.outputs.ja != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.INTERNAL_READ_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir -p paket
+          gh release download "$TAG" --repo "$QUELLE" --pattern "*.zip" --dir paket
+          [ "$(ls paket/*.zip 2>/dev/null | wc -l)" = "1" ] || { echo "::error::Im internen Release liegt nicht genau eine ZIP."; exit 1; }
+          gh release view "$TAG" --repo "$QUELLE" --json body --jq .body > notes.md
+          grep -q "eigenes Risiko" notes.md || { echo "::error::Die Beschreibung enthält keinen Hinweis auf die Nutzungsbedingungen. Internes Release prüfen."; exit 1; }
+
+      - name: Öffentlich veröffentlichen
+        if: steps.da.outputs.ja != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXT: ${{ inputs.extension }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VER: ${{ steps.tag.outputs.version }}
+        run: |
+          gh release create "$TAG" paket/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$EXT $VER" \
+            --notes-file notes.md
+          echo "Öffentlich: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
