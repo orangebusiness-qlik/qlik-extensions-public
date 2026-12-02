@@ -1,7 +1,6 @@
-> **ENTWURF – noch nicht freigegeben / DRAFT – not yet approved.**
-> Diesen Hinweis vor der Veröffentlichung entfernen.
-
 # Nutzungsbedingungen und Haftungsausschluss / Terms of Use and Disclaimer
+
+Stand / Version: 2026-12-02
 
 (c) Orange Business Digital Switzerland AG. Alle Rechte vorbehalten. / All rights reserved.
 
@@ -13,7 +12,7 @@ Mit dem Herunterladen, der Installation oder der Nutzung der Extension akzeptier
 
 ### 1. Unentgeltliche Überlassung
 
-Die Orange Business Digital Switzerland AG ("Orange Business") stellt die Extension freiwillig und unentgeltlich zur Verfügung. Die Überlassung begründet keine Leistungs-, Wartungs- oder Supportpflicht. Orange Business kann die Bereitstellung jederzeit ohne Angabe von Gründen einstellen. Wird eine Extension im Rahmen eines entgeltlichen Projekts geliefert, gelten dafür die Bestimmungen des jeweiligen Projektvertrags.
+Die Orange Business Digital Switzerland AG ("Orange Business") stellt die Extension freiwillig und unentgeltlich zur Verfügung. Die Überlassung begründet keine Leistungs-, Wartungs- oder Supportpflicht. Orange Business kann die Bereitstellung jederzeit ohne Angabe von Gründen einstellen. Für Extensions, die im Rahmen eines entgeltlichen Projekts geliefert werden, gilt ausschliesslich die dafür separat getroffene schriftliche Vereinbarung.
 
 ### 2. Bereitstellung "wie besehen"
 
@@ -45,7 +44,7 @@ Der Nutzer erhält ein einfaches, nicht ausschliessliches, nicht übertragbares 
 
 ### 9. Marken
 
-Qlik und Qlik Sense sind Marken der QlikTech International AB. IBCS ist eine eingetragene Marke der IBCS Association. Die Extensions werden weder von Qlik noch von der IBCS Association entwickelt, unterstützt oder zertifiziert.
+Qlik und Qlik Sense sind Marken der QlikTech International AB. IBCS ist eine eingetragene Marke der IBCS Association. Die Extensions werden weder von Qlik noch von der IBCS Association entwickelt, unterstützt oder zertifiziert. Bezeichnungen wie "IBCS-style" beschreiben nur eine Gestaltung in Anlehnung an die IBCS-Standards.
 
 ### 10. Sprachfassungen
 
@@ -61,7 +60,7 @@ By downloading, installing or using the extension, the person using it or the co
 
 ### 1. Free of charge
 
-Orange Business Digital Switzerland AG ("Orange Business") provides the extension voluntarily and free of charge. Providing it creates no obligation to perform, maintain or support. Orange Business may stop providing it at any time without giving reasons. Where an extension is delivered as part of a paid project, the terms of the respective project contract apply to it.
+Orange Business Digital Switzerland AG ("Orange Business") provides the extension voluntarily and free of charge. Providing it creates no obligation to perform, maintain or support. Orange Business may stop providing it at any time without giving reasons. Extensions delivered as part of a paid project are governed exclusively by the separate written agreement made for that purpose.
 
 ### 2. Provided "as is"
 
@@ -93,7 +92,7 @@ The User receives a simple, non-exclusive, non-transferable right, revocable at 
 
 ### 9. Trademarks
 
-Qlik and Qlik Sense are trademarks of QlikTech International AB. IBCS is a registered trademark of the IBCS Association. The extensions are not developed, endorsed or certified by Qlik or the IBCS Association.
+Qlik and Qlik Sense are trademarks of QlikTech International AB. IBCS is a registered trademark of the IBCS Association. The extensions are not developed, endorsed or certified by Qlik or the IBCS Association. Terms such as "IBCS-style" only describe a design based on the IBCS standards.
 
 ### 10. Language versions
 
