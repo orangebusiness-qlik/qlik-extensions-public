@@ -22,6 +22,53 @@
 | QRS Rule Advisor | Analyses the security rules of Qlik Sense Enterprise on Windows and gives optimisation advice (read-only). | – | ✓ | [Releases](../../releases?q=qrs-rule-advisor&expanded=true) |
 | Deprecated Chart Scanner | Finds objects in all apps that Qlik will deprecate in May 2027 (read-only). | – | ✓ | [Releases](../../releases?q=deprecated-chart-scanner&expanded=true) |
 
+## Screenshots
+
+All data in the screenshots is fictional.
+
+### OBDS Quick Edit
+
+Expressions tab: every expression of the app in one list, ready for bulk edits.
+
+![OBDS Quick Edit](screenshots/obds-quick-edit.png)
+
+### App Exporter
+
+Master items tab: all dimensions and measures with expression, format and description.
+
+![App Exporter](screenshots/qs-app-exporter.png)
+
+### Unused Fields Analyzer
+
+Fields that are not used in any object or master item.
+
+![Unused Fields Analyzer](screenshots/unused-fields-analyzer.png)
+
+### Variance Table (IBCS-style)
+
+Net profit by region and country: actual vs. previous year with variance bars and pins.
+
+![Variance Table (IBCS-style)](screenshots/ibcs-variance-table.png)
+
+### Waterfall (IBCS-style)
+
+Calculation waterfall from revenue to net profit with subtotals.
+
+![Waterfall (IBCS-style)](screenshots/ibcs-waterfall.png)
+
+### Time Series (IBCS-style)
+
+Net profit per month: actuals, forecast and previous year with absolute and relative variances.
+
+![Time Series (IBCS-style)](screenshots/ibcs-timeseries.png)
+
+### P&L Tree (IBCS-style)
+
+Income statement with expandable account groups, plan, actual and forecast.
+
+![P&L Tree (IBCS-style)](screenshots/ibcs-pnl-tree.png)
+
+
 ## Installation
 
 **Deutsch**
