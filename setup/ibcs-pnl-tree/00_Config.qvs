@@ -1,0 +1,44 @@
+///$tab 00_Config
+// -------------------------------------------------------------------------------------
+//  Formats (Swiss style: 1'234.56)
+// -------------------------------------------------------------------------------------
+SET ThousandSep="'";
+SET DecimalSep='.';
+SET MoneyThousandSep="'";
+SET MoneyDecimalSep='.';
+SET TimeFormat='hh:mm:ss';
+SET DateFormat='DD.MM.YYYY';
+SET TimestampFormat='DD.MM.YYYY hh:mm:ss[.fff]';
+SET FirstWeekDay=0;
+SET BrokenWeeks=0;
+SET ReferenceDay=4;
+SET FirstMonthOfYear=1;
+SET CollationLocale='de-CH';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET LongMonthNames='January;February;March;April;May;June;July;August;September;October;November;December';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+SET LongDayNames='Monday;Tuesday;Wednesday;Thursday;Friday;Saturday;Sunday';
+
+// -------------------------------------------------------------------------------------
+//  Paths (all relative to the project root data connection)
+//  Qlik Cloud: e.g. SET vPathRoot = 'lib://DataFiles/PnLTree/';
+// -------------------------------------------------------------------------------------
+SET vPathRoot      = 'lib://PnLTree/';
+SET vPathRaw       = '$(vPathRoot)data/raw/';
+SET vPathQVD       = '$(vPathRoot)data/qvd/';
+SET vPathConfig    = '$(vPathRoot)config/';
+SET vStructureFile = '$(vPathConfig)ReportStructure.xlsx';
+
+// -------------------------------------------------------------------------------------
+//  Reporting parameters
+// -------------------------------------------------------------------------------------
+SET vReportingCurrency = 'CHF';     // FX_Rates convert local currency -> this currency
+SET vLanguage          = 'DE';      // EN | DE - label language of the P&L (can be changed in the app)
+SET vLastClosedPeriod  = 202609;    // YYYYMM - default reporting period when no period is selected
+SET vFCVersionDefault  = '6+6';     // forecast version used when FCVersion is not selected
+
+// -------------------------------------------------------------------------------------
+//  Load behaviour
+// -------------------------------------------------------------------------------------
+SET vFullReload      = 0;           // 1 = rebuild the journal QVD completely
+SET vIncrementalFrom = 202607;      // journal periods >= YYYYMM are re-read from the source

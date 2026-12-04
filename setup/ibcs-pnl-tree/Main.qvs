@@ -1,0 +1,28 @@
+///$tab Main
+// =====================================================================================
+//  P&L Tree (IBCS-style) - load script template
+//
+//  Layers
+//    00_Config        paths, formats, reporting parameters
+//    (your own)       load your data: Dim_Account and Fact_Finance (see README)
+//    25_PnLStructure  ReportStructure.xlsx -> Dim_PnLNode + Bridge_PnL (+ _PnL_Validation)
+//    30_Model         set analysis variables and measures for the extension
+//
+//  Set vScriptPath to the folder that contains the .qvs files:
+//    Client-managed : folder data connection, e.g. 'lib://PnLTree/qlik-script/'
+//    Qlik Cloud     : upload the files to a space, e.g. 'lib://DataFiles/PnLTree/'
+//                     (or 'lib://<SpaceName>:DataFiles/PnLTree/')
+// =====================================================================================
+
+SET vScriptPath = 'lib://PnLTree/qlik-script/';
+
+$(Must_Include=$(vScriptPath)00_Config.qvs);
+
+// ---- your data load ------------------------------------------------------------------
+// Load Dim_Account (AccountID, AccountLabel_EN, AccountLabel_DE) and
+// Fact_Finance (AccountID, AmountRC, Scenario, Version, FCVersion and the time fields
+// listed in 30_Model.qvs) here, e.g. with your own include:
+// $(Must_Include=$(vScriptPath)20_MyData.qvs);
+
+$(Must_Include=$(vScriptPath)25_PnLStructure.qvs);
+$(Must_Include=$(vScriptPath)30_Model.qvs);

@@ -1,0 +1,59 @@
+///$tab 30_Model
+// =====================================================================================
+//  Reporting period, set analysis and measure variables used by the IBCS P&L Tree.
+//
+//  Reporting period: selected period (max. selected AC period) or vLastClosedPeriod.
+//  All sets ignore selections in the period fields and define the time window themselves,
+//  every other selection (legal entity, BU, cost center, customer ...) is respected.
+//
+//  Requires these fields in Fact_Finance or the calendar linked to it:
+//    Scenario, Version, FCVersion, Year, Quarter, MonthNo, Month, YearMonth, PeriodID (YYYYMM),
+//    PeriodClosedFlag. Adapt vSetTimeReset below if your calendar uses other field names.
+//
+//  Variables are written with '#' instead of '$' and converted with Replace(), so that the
+//  dollar expansions are evaluated in the chart and not during the reload.
+// =====================================================================================
+
+// ---- reporting period ----------------------------------------------------------------
+LET vRepPeriodID = Replace('=If(GetSelectedCount(Year) + GetSelectedCount(Quarter) + GetSelectedCount(MonthNo) + GetSelectedCount(Month) + GetSelectedCount(YearMonth) + GetSelectedCount(PeriodID) > 0, Max({<Scenario={''AC''}>} PeriodID), $(vLastClosedPeriod))', '#', '$');
+LET vRepYear = Replace('=Floor(#(vRepPeriodID) / 100)', '#', '$');
+LET vRepMonth = Replace('=Mod(#(vRepPeriodID), 100)', '#', '$');
+LET vRepPY = Replace('=#(vRepYear) - 1', '#', '$');
+LET vFCVersion = Replace('=If(GetSelectedCount(FCVersion) = 1, Only(FCVersion), ''$(vFCVersionDefault)'')', '#', '$');
+
+// ---- set modifiers -------------------------------------------------------------------
+SET vSetTimeReset = Year=, Quarter=, MonthNo=, Month=, YearMonth=, PeriodID=, PeriodClosedFlag=;
+
+LET vSet_AC_YTD = Replace('#(vSetTimeReset), Scenario={''AC''}, Version=, Year={#(vRepYear)}, MonthNo={"<=#(vRepMonth)"}', '#', '$');
+LET vSet_PL_YTD = Replace('#(vSetTimeReset), Scenario={''PL''}, Version=, Year={#(vRepYear)}, MonthNo={"<=#(vRepMonth)"}', '#', '$');
+LET vSet_PY_YTD = Replace('#(vSetTimeReset), Scenario={''AC''}, Version=, Year={#(vRepPY)}, MonthNo={"<=#(vRepMonth)"}', '#', '$');
+LET vSet_AC_PER = Replace('#(vSetTimeReset), Scenario={''AC''}, Version=, Year={#(vRepYear)}, MonthNo={#(vRepMonth)}', '#', '$');
+LET vSet_PL_PER = Replace('#(vSetTimeReset), Scenario={''PL''}, Version=, Year={#(vRepYear)}, MonthNo={#(vRepMonth)}', '#', '$');
+LET vSet_PY_PER = Replace('#(vSetTimeReset), Scenario={''AC''}, Version=, Year={#(vRepPY)}, MonthNo={#(vRepMonth)}', '#', '$');
+LET vSet_PL_FY = Replace('#(vSetTimeReset), Scenario={''PL''}, Version=, Year={#(vRepYear)}', '#', '$');
+LET vSet_FC_FY = Replace('#(vSetTimeReset), Scenario={''FC''}, Version={''#(vFCVersion)''}, Year={#(vRepYear)}', '#', '$');
+LET vSet_PY_FY = Replace('#(vSetTimeReset), Scenario={''AC''}, Version=, Year={#(vRepPY)}', '#', '$');
+
+// ---- measures (use as  $(mPnL_AC_YTD)  in the extension) --------------------------------
+FOR EACH vMeasureName IN 'AC_YTD', 'PL_YTD', 'PY_YTD', 'AC_PER', 'PL_PER', 'PY_PER', 'PL_FY', 'FC_FY', 'PY_FY'
+    LET mPnL_$(vMeasureName) = Replace('Sum({<#(vSet_$(vMeasureName))>} AmountRC * NodeSign)', '#', '$');
+NEXT vMeasureName
+
+// ---- texts for headers ------------------------------------------------------------------
+LET vRepPeriodLabel = Replace('=Date(MakeDate(#(vRepYear), #(vRepMonth), 1), ''MMM YYYY'')', '#', '$');
+LET vRepYTDLabel = Replace('=If(#(vRepMonth) = 1, ''Jan'', ''Jan-'' & Date(MakeDate(2000, #(vRepMonth), 1), ''MMM'')) & '' '' & #(vRepYear)', '#', '$');
+
+// ---- field documentation ----------------------------------------------------------------
+COMMENT FIELD AmountRC WITH 'Amount in reporting currency ($(vReportingCurrency)); credit positive: revenue +, expenses -';
+COMMENT FIELD AmountLC WITH 'Amount in local currency; credit positive: revenue +, expenses -';
+COMMENT FIELD NodeSign WITH 'Sign of the account within the node (AccountMapping.Sign, default 1)';
+COMMENT FIELD NodeMeta WITH 'JSON description of the node, read by the IBCS P&L Tree extension';
+COMMENT FIELD NodeOrderIndex WITH 'Display order (subtotals after their children) - use to sort native tables';
+COMMENT TABLE PnLSelect WITH 'Selection by P&L level: PnLLevel1 = top group, PnLLevel2 = sub group / account ... (label language = vLanguage at reload)';
+COMMENT TABLE _PnL_Validation WITH 'Validation of ReportStructure.xlsx - check after every reload';
+
+TAG FIELD NodeMeta WITH '$hidden';
+TAG FIELD NodeSign WITH '$hidden';
+
+LET vValidationStatus = If($(vValidationErrors) > 0, 'Structure: $(vValidationErrors) errors', 'Structure OK');
+TRACE [Model] $(vValidationStatus);

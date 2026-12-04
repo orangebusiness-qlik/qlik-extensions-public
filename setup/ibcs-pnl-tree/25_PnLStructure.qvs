@@ -1,0 +1,556 @@
+///$tab 25_PnLStructure
+// =====================================================================================
+//  P&L structure from ReportStructure.xlsx
+//
+//  Result
+//    Dim_PnLNode     one row per node (structure nodes + generated account nodes 'ACC|<Report>|<Account>')
+//    Bridge_PnL      NodeID <-> AccountID for every ancestor of an account (HierarchyBelongsTo)
+//                    => Sum(AmountRC * NodeSign) with dimension NodeID = correct total of every node
+//    PnLSelect       AccountID -> PnLLevel1..n (labels of the groups above): selection fields
+//    _PnL_Validation structure / mapping issues (island table, check it after every reload!)
+//
+//  Requires (load them before this section, from your own data):
+//    Dim_Account     AccountID, AccountLabel_EN, AccountLabel_DE   (one row per P&L account)
+//    Fact_Finance    AccountID, AmountRC, Scenario ('AC', 'PL', 'FC' ...) + your time fields
+//    Variables       vStructureFile, vLanguage, vReportingCurrency (see 00_Config.qvs)
+// =====================================================================================
+
+LET vMinus = Chr(8722);   // typographic minus used as row prefix
+
+// JSON helpers (parameterised variables): string or null / number or null
+SET fJStr = If(Len($1) = 0, 'null', Chr(34) & Replace(Replace($1, Chr(92), Chr(92) & Chr(92)), Chr(34), Chr(92) & Chr(34)) & Chr(34));
+SET fJNum = If(Len($1) = 0, 'null', Num($1, '0', '.', ''));
+
+_PnL_Validation:
+LOAD
+    'Info'                                                    AS ValSeverity,
+    'Loaded'                                                  AS ValCheck,
+    Null()                                                    AS ValReportID,
+    '$(vStructureFile)'                                       AS ValObject,
+    'Structure loaded ' & Timestamp(Now(1), 'YYYY-MM-DD hh:mm:ss')  AS ValMessage
+AUTOGENERATE 1;
+
+// -------------------------------------------------------------------------------------
+//  1. Load structure and mapping
+// -------------------------------------------------------------------------------------
+Structure_Raw:
+LOAD
+    Trim(ReportID)                                                       AS S_ReportID,
+    Trim(NodeID)                                                         AS S_NodeID,
+    If(Len(Trim(ParentID)) > 0, Trim(ParentID))                          AS S_ParentID,
+    Alt([Sort], 0)                                                       AS S_Sort,
+    If(Len(Trim(Label_EN)) > 0, Trim(Label_EN), Trim(NodeID))            AS S_Label_EN,
+    If(Len(Trim(Label_DE)) > 0, Trim(Label_DE),
+       If(Len(Trim(Label_EN)) > 0, Trim(Label_EN), Trim(NodeID)))        AS S_Label_DE,
+    If(Len(Trim(RowType)) > 0, Trim(RowType), 'Group')                   AS S_RowType,
+    Pick(Match(Lower(Trim(Prefix)), '+', '-', '$(vMinus)', '=', 'plus', 'minus', 'equals', 'sum') + 1,
+         '', '+', '$(vMinus)', '$(vMinus)', '=', '+', '$(vMinus)', '=', '=')  AS S_Prefix,
+    Alt(DisplaySign, 1)                                                  AS S_DisplaySign,
+    Alt(VarianceSign, 1)                                                 AS S_VarianceSign,
+    Alt(Bold, 0)                                                         AS S_Bold,
+    Alt(Italic, 0)                                                       AS S_Italic,
+    If(Len(Trim(LineAbove)) > 0, Lower(Trim(LineAbove)), 'none')         AS S_LineAbove,
+    Alt(DefaultExpanded, 0)                                              AS S_DefaultExpanded,
+    Alt(ShowAccounts, 1)                                                 AS S_ShowAccounts,
+    If(Len(Trim(RatioNumerator)) > 0, Trim(RatioNumerator))              AS S_RatioNum,
+    If(Len(Trim(RatioDenominator)) > 0, Trim(RatioDenominator))          AS S_RatioDen,
+    If(Len(Trim([Decimals])) > 0, Num([Decimals]))                         AS S_Decimals,
+    Alt(ShowFlag, 1)                                                     AS S_ShowFlag,
+    RowNo()                                                              AS S_RowNo
+FROM [$(vStructureFile)]
+(ooxml, embedded labels, table is Structure)
+WHERE Len(Trim(NodeID)) > 0;
+
+Mapping_Raw:
+LOAD
+    Trim(ReportID)    AS M_ReportID,
+    Trim(NodeID)      AS M_NodeID,
+    AccountFrom,
+    AccountTo,
+    Alt([Sign], 1)    AS M_Sign,
+    RowNo()           AS M_RuleNo
+FROM [$(vStructureFile)]
+(ooxml, embedded labels, table is AccountMapping)
+WHERE Len(Trim(NodeID)) > 0;
+
+// -------------------------------------------------------------------------------------
+//  2. Structure checks: duplicates, unknown parents, roots, cycles, ratio references
+// -------------------------------------------------------------------------------------
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'                                              AS ValSeverity,
+    'DuplicateNode'                                      AS ValCheck,
+    _Rep                                                 AS ValReportID,
+    S_NodeID                                             AS ValObject,
+    'NodeID defined ' & _Cnt & ' times; first row wins'  AS ValMessage
+WHERE _Cnt > 1;
+LOAD S_NodeID, MinString(S_ReportID) AS _Rep, Count(S_NodeID) AS _Cnt
+RESIDENT Structure_Raw
+GROUP BY S_NodeID;
+
+Structure:
+NoConcatenate
+LOAD *, S_NodeID AS _SeenNode
+RESIDENT Structure_Raw
+WHERE Not Exists(_SeenNode, S_NodeID)
+ORDER BY S_RowNo;
+DROP FIELD _SeenNode;
+DROP TABLE Structure_Raw;
+
+Map_NodeReport:
+MAPPING LOAD S_NodeID, S_ReportID RESIDENT Structure;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'          AS ValSeverity,
+    'UnknownParent'  AS ValCheck,
+    S_ReportID       AS ValReportID,
+    S_NodeID         AS ValObject,
+    'ParentID ' & S_ParentID & ' not found in report ' & S_ReportID  AS ValMessage
+RESIDENT Structure
+WHERE Len(S_ParentID) > 0 AND ApplyMap('Map_NodeReport', S_ParentID, '#NA') <> S_ReportID;
+
+_Roots:
+LOAD S_ReportID AS _R_Report, Count(If(S_RowType = 'Root', 1)) AS _R_Cnt
+RESIDENT Structure
+GROUP BY S_ReportID;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'          AS ValSeverity,
+    'MultipleRoots'  AS ValCheck,
+    _R_Report        AS ValReportID,
+    _R_Report        AS ValObject,
+    'Report has ' & _R_Cnt & ' Root nodes (exactly 1 required)'  AS ValMessage
+RESIDENT _Roots
+WHERE _R_Cnt <> 1;
+DROP TABLE _Roots;
+
+// cycles: walk up the parent chain (max. 40 levels); a node that reaches itself is in a cycle
+Map_Parent:
+MAPPING LOAD S_NodeID, S_ParentID
+RESIDENT Structure
+WHERE Len(S_ParentID) > 0 AND ApplyMap('Map_NodeReport', S_ParentID, '#NA') = S_ReportID;
+
+_Walk:
+LOAD
+    S_NodeID                                  AS _W_Node,
+    S_ReportID                                AS _W_Report,
+    ApplyMap('Map_Parent', S_NodeID, Null())  AS _W_Cur,
+    0                                         AS _W_Cycle
+RESIDENT Structure;
+
+FOR vWalkStep = 1 TO 40
+    _Walk_Next:
+    NoConcatenate
+    LOAD
+        _W_Node,
+        _W_Report,
+        ApplyMap('Map_Parent', _W_Cur, Null())          AS _W_Cur,
+        If(_W_Cycle = 1 Or _W_Cur = _W_Node, 1, 0)      AS _W_Cycle
+    RESIDENT _Walk;
+    DROP TABLE _Walk;
+    RENAME TABLE _Walk_Next TO _Walk;
+NEXT vWalkStep
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'      AS ValSeverity,
+    'Cycle'      AS ValCheck,
+    _W_Report    AS ValReportID,
+    _W_Node      AS ValObject,
+    'Node is part of a parent cycle; its parent link was removed'  AS ValMessage
+RESIDENT _Walk
+WHERE _W_Cycle = 1;
+
+Map_Cycle:
+MAPPING LOAD _W_Node, 1 RESIDENT _Walk WHERE _W_Cycle = 1;
+DROP TABLE _Walk;
+
+// clean parent: only valid, acyclic links survive
+Structure_Clean:
+NoConcatenate
+LOAD
+    *,
+    If(Len(S_ParentID) > 0
+       And ApplyMap('Map_NodeReport', S_ParentID, '#NA') = S_ReportID
+       And ApplyMap('Map_Cycle', S_NodeID, 0) = 0, S_ParentID)  AS S_Parent
+RESIDENT Structure;
+DROP TABLE Structure;
+RENAME TABLE Structure_Clean TO Structure;
+DROP FIELD S_ParentID FROM Structure;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'            AS ValSeverity,
+    'RatioRefInvalid'  AS ValCheck,
+    S_ReportID         AS ValReportID,
+    S_NodeID           AS ValObject,
+    'Ratio reference not found: numerator=' & S_RatioNum & ', denominator=' & S_RatioDen  AS ValMessage
+RESIDENT Structure
+WHERE S_RowType = 'Ratio'
+  And (ApplyMap('Map_NodeReport', S_RatioNum, '#NA') = '#NA' Or ApplyMap('Map_NodeReport', S_RatioDen, '#NA') = '#NA');
+
+// -------------------------------------------------------------------------------------
+//  3. Mapping checks and account assignment (IntervalMatch on account ranges)
+// -------------------------------------------------------------------------------------
+Map_NodeType:
+MAPPING LOAD S_NodeID, S_RowType RESIDENT Structure;
+
+Map_HasChildren:
+MAPPING LOAD DISTINCT S_Parent, 1 RESIDENT Structure WHERE Len(S_Parent) > 0;
+
+Mapping_Valid:
+LOAD
+    *,
+    If(ApplyMap('Map_NodeReport', M_NodeID, '#NA') <> M_ReportID, 'MappingUnknownNode',
+       If(ApplyMap('Map_NodeType', M_NodeID, '#NA') <> 'Group' Or ApplyMap('Map_HasChildren', M_NodeID, 0) = 1,
+          'MappingNotLeafGroup'))  AS M_Error
+RESIDENT Mapping_Raw;
+DROP TABLE Mapping_Raw;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'      AS ValSeverity,
+    M_Error      AS ValCheck,
+    M_ReportID   AS ValReportID,
+    M_NodeID     AS ValObject,
+    'Mapping rule ' & M_RuleNo & ' (' & AccountFrom & '-' & AccountTo & '): '
+      & If(M_Error = 'MappingUnknownNode', 'target node not found in report', 'target must be a Group without child nodes')  AS ValMessage
+RESIDENT Mapping_Valid
+WHERE Len(M_Error) > 0;
+
+PL_Accounts:
+LOAD AccountID AS MatchAccount
+RESIDENT Dim_Account;
+
+_Assign:
+LOAD
+    M_ReportID  AS AA_ReportID,
+    M_NodeID    AS AA_NodeID,
+    M_Sign      AS AA_Sign,
+    M_RuleNo    AS AA_RuleNo,
+    AccountFrom,
+    AccountTo
+RESIDENT Mapping_Valid
+WHERE Len(M_Error) = 0;
+
+Inner Join (_Assign)
+IntervalMatch (MatchAccount)
+LOAD DISTINCT AccountFrom, AccountTo
+RESIDENT Mapping_Valid
+WHERE Len(M_Error) = 0;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Error'               AS ValSeverity,
+    'AccountMappedTwice'  AS ValCheck,
+    AA_ReportID           AS ValReportID,
+    MatchAccount          AS ValObject,
+    'Account mapped ' & _Cnt & ' times in this report (' & _Nodes & '); first rule wins'  AS ValMessage
+WHERE _Cnt > 1;
+LOAD AA_ReportID, MatchAccount, Count(AA_RuleNo) AS _Cnt, Concat(AA_NodeID, ', ', AA_RuleNo) AS _Nodes
+RESIDENT _Assign
+GROUP BY AA_ReportID, MatchAccount;
+
+AccountAssign:
+NoConcatenate
+LOAD *, AA_ReportID & '|' & MatchAccount AS _AA_Key
+RESIDENT _Assign
+WHERE Not Exists(_AA_Key, AA_ReportID & '|' & MatchAccount)
+ORDER BY AA_RuleNo;
+DROP TABLE _Assign;
+
+// every P&L account must be mapped once per report
+_Expect:
+LOAD DISTINCT S_ReportID AS _E_Report RESIDENT Structure;
+Join (_Expect)
+LOAD MatchAccount AS _E_Account RESIDENT PL_Accounts;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Warning'           AS ValSeverity,
+    'AccountNotMapped'  AS ValCheck,
+    _E_Report           AS ValReportID,
+    _E_Account          AS ValObject,
+    'P&L account ' & _E_Account & ' is not mapped in report ' & _E_Report  AS ValMessage
+RESIDENT _Expect
+WHERE Not Exists(_AA_Key, _E_Report & '|' & _E_Account);
+
+// actual amounts that are lost because their account is not mapped
+Map_FactAcc:
+MAPPING LOAD AccountID, Sum(AmountRC)
+RESIDENT Fact_Finance
+WHERE Scenario = 'AC'
+GROUP BY AccountID;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Warning'         AS ValSeverity,
+    'UnmappedAmount'  AS ValCheck,
+    _E_Report         AS ValReportID,
+    _E_Report         AS ValObject,
+    'Actual amount on unmapped accounts: ' & Num(Round(_Amt), '0') & ' $(vReportingCurrency)'  AS ValMessage
+WHERE Fabs(_Amt) >= 0.5;
+LOAD _E_Report, Sum(ApplyMap('Map_FactAcc', _E_Account, 0)) AS _Amt
+RESIDENT _Expect
+WHERE Not Exists(_AA_Key, _E_Report & '|' & _E_Account)
+GROUP BY _E_Report;
+DROP TABLE _Expect;
+
+// -------------------------------------------------------------------------------------
+//  4. Node table: structure nodes + generated account nodes
+// -------------------------------------------------------------------------------------
+Map_NodeDS:      MAPPING LOAD S_NodeID, S_DisplaySign                RESIDENT Structure;
+Map_NodeVS:      MAPPING LOAD S_NodeID, S_VarianceSign               RESIDENT Structure;
+Map_NodeShowAcc: MAPPING LOAD S_NodeID, S_ShowAccounts * S_ShowFlag  RESIDENT Structure;
+Map_AccLabel_EN: MAPPING LOAD AccountID, AccountLabel_EN             RESIDENT Dim_Account;
+Map_AccLabel_DE: MAPPING LOAD AccountID, AccountLabel_DE             RESIDENT Dim_Account;
+
+_Nodes:
+LOAD
+    S_NodeID           AS NodeID,
+    S_ReportID         AS NodeReportID,
+    S_Parent           AS NodeParentID,
+    S_Sort             AS NodeSort,
+    S_Label_EN         AS NodeLabel_EN,
+    S_Label_DE         AS NodeLabel_DE,
+    S_RowType          AS NodeRowType,
+    S_Prefix           AS NodePrefix,
+    S_DisplaySign      AS NodeDisplaySign,
+    S_VarianceSign     AS NodeVarianceSign,
+    S_Bold             AS NodeBold,
+    S_Italic           AS NodeItalic,
+    S_LineAbove        AS NodeLineAbove,
+    S_DefaultExpanded  AS NodeDefaultExpanded,
+    S_RatioNum         AS NodeRatioNumerator,
+    S_RatioDen         AS NodeRatioDenominator,
+    S_Decimals         AS NodeDecimals,
+    S_ShowFlag         AS NodeShowFlag,
+    Null()             AS NodeAccountNo,
+    Null()             AS NodeAccountSign
+RESIDENT Structure;
+
+Concatenate (_Nodes)
+LOAD
+    'ACC|' & AA_ReportID & '|' & MatchAccount           AS NodeID,
+    AA_ReportID                                         AS NodeReportID,
+    AA_NodeID                                           AS NodeParentID,
+    MatchAccount                                        AS NodeSort,
+    ApplyMap('Map_AccLabel_EN', MatchAccount)           AS NodeLabel_EN,
+    ApplyMap('Map_AccLabel_DE', MatchAccount)           AS NodeLabel_DE,
+    'Account'                                           AS NodeRowType,
+    ''                                                  AS NodePrefix,
+    ApplyMap('Map_NodeDS', AA_NodeID, 1)                AS NodeDisplaySign,
+    ApplyMap('Map_NodeVS', AA_NodeID, 1)                AS NodeVarianceSign,
+    0                                                   AS NodeBold,
+    0                                                   AS NodeItalic,
+    'none'                                              AS NodeLineAbove,
+    0                                                   AS NodeDefaultExpanded,
+    Null()                                              AS NodeRatioNumerator,
+    Null()                                              AS NodeRatioDenominator,
+    Null()                                              AS NodeDecimals,
+    ApplyMap('Map_NodeShowAcc', AA_NodeID, 1)           AS NodeShowFlag,
+    MatchAccount                                        AS NodeAccountNo,
+    AA_Sign                                             AS NodeAccountSign
+RESIDENT AccountAssign;
+
+DROP TABLES Structure, Mapping_Valid, PL_Accounts, AccountAssign;
+
+// -------------------------------------------------------------------------------------
+//  5. Hierarchy: depth and display order key
+//     order key = padded sort path; subtotals get suffix 'Z' so they follow their children
+// -------------------------------------------------------------------------------------
+_Hier:
+Hierarchy (NodeID, NodeParentID, _H_Name, _H_ParentName, _H_PathSrc, _H_Path, '/', _H_Depth)
+LOAD
+    NodeID,
+    NodeParentID,
+    NodeID                    AS _H_Name,
+    Num(NodeSort, '000000')   AS _H_PathSrc
+RESIDENT _Nodes;
+
+Left Join (_Nodes)
+LOAD
+    NodeID,
+    _H_Depth                  AS NodeDepth,
+    PurgeChar(_H_Path, '/')   AS _H_SortPath
+RESIDENT _Hier;
+DROP TABLE _Hier;
+
+// -------------------------------------------------------------------------------------
+//  6. Bridge: every account belongs to itself and all its ancestors
+// -------------------------------------------------------------------------------------
+_Belongs:
+HierarchyBelongsTo (_B_Desc, _B_DescParent, _B_DescName, _B_Ancestor, _B_AncestorName, _B_DepthDiff)
+LOAD
+    NodeID        AS _B_Desc,
+    NodeParentID  AS _B_DescParent,
+    NodeID        AS _B_DescName
+RESIDENT _Nodes;
+
+Left Join (_Belongs)
+LOAD
+    NodeID           AS _B_Desc,
+    NodeAccountNo    AS _B_Account,
+    NodeAccountSign  AS _B_Sign
+RESIDENT _Nodes
+WHERE Len(NodeAccountNo) > 0;
+
+Bridge_PnL:
+LOAD
+    _B_Ancestor  AS NodeID,
+    _B_Account   AS AccountID,
+    _B_Sign      AS NodeSign
+RESIDENT _Belongs
+WHERE Len(_B_Account) > 0;
+
+// indent = number of Group ancestors (subtotals do not indent)
+Map_NodeRowType:
+MAPPING LOAD NodeID, NodeRowType RESIDENT _Nodes;
+
+Left Join (_Nodes)
+LOAD
+    _B_Desc               AS NodeID,
+    Count(_B_Ancestor)    AS _NodeIndentRaw
+RESIDENT _Belongs
+WHERE _B_DepthDiff > 0 And ApplyMap('Map_NodeRowType', _B_Ancestor) = 'Group'
+GROUP BY _B_Desc;
+
+// -------------------------------------------------------------------------------------
+//  6b. Selection levels: PnLSelect (AccountID, PnLReportID, PnLLevel1..n)
+//      PnLLevel<n> = label (vLanguage) of the Group / Account at indent n-1 above the account.
+//      Selecting PnLLevel1 = 'Bruttoumsatz' selects all accounts below it (all children).
+//      Separate from Bridge_PnL so that the NodeID dimension of the extension stays complete.
+// -------------------------------------------------------------------------------------
+Map_NodeLevel:
+MAPPING LOAD NodeID, Alt(_NodeIndentRaw, 0) + 1
+RESIDENT _Nodes
+WHERE Match(NodeRowType, 'Group', 'Account');
+
+Map_NodeSelLabel:
+MAPPING LOAD NodeID, If('$(vLanguage)' = 'DE', NodeLabel_DE, NodeLabel_EN)
+RESIDENT _Nodes;
+
+Map_NodeReportAll:
+MAPPING LOAD NodeID, NodeReportID
+RESIDENT _Nodes;
+
+_LevelRows:
+LOAD
+    _B_Account                                     AS _L_Account,
+    ApplyMap('Map_NodeReportAll', _B_Desc)         AS _L_Report,
+    ApplyMap('Map_NodeLevel', _B_Ancestor, 0)      AS _L_Level,
+    ApplyMap('Map_NodeSelLabel', _B_Ancestor)      AS _L_Label
+RESIDENT _Belongs
+WHERE Len(_B_Account) > 0 And Match(ApplyMap('Map_NodeRowType', _B_Ancestor), 'Group', 'Account');
+DROP TABLE _Belongs;
+
+// the same level value in several reports must cover the same accounts, else a selection bleeds across reports
+_LevelCheck:
+LOAD _L_Level, _L_Label, _L_Report, Count(DISTINCT _L_Account) AS _C_Report
+RESIDENT _LevelRows
+GROUP BY _L_Level, _L_Label, _L_Report;
+Left Join (_LevelCheck)
+LOAD _L_Level, _L_Label, Count(DISTINCT _L_Account) AS _C_All
+RESIDENT _LevelRows
+GROUP BY _L_Level, _L_Label;
+
+Concatenate (_PnL_Validation)
+LOAD
+    'Warning'             AS ValSeverity,
+    'LevelLabelConflict'  AS ValCheck,
+    _L_Report             AS ValReportID,
+    _L_Label              AS ValObject,
+    'PnLLevel' & _L_Level & ' value is used in several reports for different accounts - use a distinct label'  AS ValMessage
+RESIDENT _LevelCheck
+WHERE _C_Report < _C_All;
+DROP TABLE _LevelCheck;
+
+_LevelMax:
+LOAD Max(_L_Level) AS _L_Max RESIDENT _LevelRows;
+LET vPnLLevels = Alt(Peek('_L_Max', 0, '_LevelMax'), 0);
+DROP TABLE _LevelMax;
+
+PnLSelect:
+LOAD DISTINCT
+    _L_Account  AS AccountID,
+    _L_Report   AS PnLReportID
+RESIDENT _LevelRows;
+
+FOR vLvl = 1 TO $(vPnLLevels)
+    Left Join (PnLSelect)
+    LOAD
+        _L_Account  AS AccountID,
+        _L_Report   AS PnLReportID,
+        _L_Label    AS [PnLLevel$(vLvl)]
+    RESIDENT _LevelRows
+    WHERE _L_Level = $(vLvl);
+NEXT vLvl
+DROP TABLE _LevelRows;
+TRACE [PnLStructure] Selection levels: PnLLevel1..$(vPnLLevels);
+
+// -------------------------------------------------------------------------------------
+//  7. Final node dimension incl. NodeMeta (JSON read by the extension)
+// -------------------------------------------------------------------------------------
+// sort key with letters instead of digits: the collation compares digit runs numerically
+Map_DigitToChar:
+MAPPING LOAD Chr(47 + RecNo()) AS _Digit, Chr(64 + RecNo()) AS _Char AUTOGENERATE 10;
+
+_Nodes_Ordered:
+NoConcatenate
+LOAD
+    *,
+    Alt(_NodeIndentRaw, 0)                                  AS NodeIndent,
+    MapSubString('Map_DigitToChar', _H_SortPath) & If(NodeRowType = 'Subtotal', 'Z', '')  AS NodeOrderKey,
+    If(Match(NodeRowType, 'Group', 'Account'), Alt(_NodeIndentRaw, 0) + 1)  AS NodeSelectLevel,
+    If(Match(NodeRowType, 'Group', 'Account'),
+       If('$(vLanguage)' = 'DE', NodeLabel_DE, NodeLabel_EN))                AS NodeSelectValue
+RESIDENT _Nodes;
+DROP TABLE _Nodes;
+
+Dim_PnLNode:
+NoConcatenate
+LOAD
+    *,
+    RowNo()  AS NodeOrderIndex,
+    '{"id":'        & $(fJStr(NodeID))
+    & ',"report":'  & $(fJStr(NodeReportID))
+    & ',"parent":'  & $(fJStr(NodeParentID))
+    & ',"sort":'    & $(fJNum(NodeSort))
+    & ',"label_en":' & $(fJStr(NodeLabel_EN))
+    & ',"label_de":' & $(fJStr(NodeLabel_DE))
+    & ',"type":'    & $(fJStr(NodeRowType))
+    & ',"prefix":'  & Chr(34) & NodePrefix & Chr(34)
+    & ',"ds":'      & $(fJNum(NodeDisplaySign))
+    & ',"vs":'      & $(fJNum(NodeVarianceSign))
+    & ',"bold":'    & $(fJNum(NodeBold))
+    & ',"italic":'  & $(fJNum(NodeItalic))
+    & ',"line":'    & $(fJStr(NodeLineAbove))
+    & ',"expanded":' & $(fJNum(NodeDefaultExpanded))
+    & ',"rnum":'    & $(fJStr(NodeRatioNumerator))
+    & ',"rden":'    & $(fJStr(NodeRatioDenominator))
+    & ',"dec":'     & $(fJNum(NodeDecimals))
+    & ',"show":'    & $(fJNum(NodeShowFlag))
+    & ',"account":' & $(fJNum(NodeAccountNo))
+    & ',"lvl":'     & $(fJNum(NodeSelectLevel))
+    & ',"sel":'     & $(fJStr(NodeSelectValue))
+    & '}'  AS NodeMeta
+RESIDENT _Nodes_Ordered
+ORDER BY NodeReportID, NodeOrderKey;
+
+DROP TABLE _Nodes_Ordered;
+DROP FIELDS _NodeIndentRaw, _H_SortPath, NodeAccountSign FROM Dim_PnLNode;
+
+// -------------------------------------------------------------------------------------
+//  8. Validation summary
+// -------------------------------------------------------------------------------------
+_ValCount:
+LOAD
+    Count(If(ValSeverity = 'Error', 1))    AS _Err,
+    Count(If(ValSeverity = 'Warning', 1))  AS _Warn
+RESIDENT _PnL_Validation;
+LET vValidationErrors   = Alt(Peek('_Err', 0, '_ValCount'), 0);
+LET vValidationWarnings = Alt(Peek('_Warn', 0, '_ValCount'), 0);
+DROP TABLE _ValCount;
+TRACE [PnLStructure] Validation: $(vValidationErrors) errors, $(vValidationWarnings) warnings (see table _PnL_Validation);

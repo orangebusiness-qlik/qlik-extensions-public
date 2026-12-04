@@ -18,6 +18,7 @@
 | Time Series (IBCS-style) | IBCS-style time series: AC/FC columns against PY or PL with integrated variance charts. | ✓ | ✓ | [Releases](../../releases?q=ibcs-timeseries&expanded=true) |
 | Variance Table (IBCS-style) | IBCS-style variance table: AC vs. PY/PL/FC with variance bars and pins. | ✓ | ✓ | [Releases](../../releases?q=ibcs-variance-table&expanded=true) |
 | Waterfall (IBCS-style) | IBCS-style waterfall: variance bridge (PY to AC) or calculation waterfall. | ✓ | ✓ | [Releases](../../releases?q=ibcs-waterfall&expanded=true) |
+| P&L Tree (IBCS-style) | IBCS-style P&L statement with expandable account groups, variance bars and pins. Needs the [load script template](setup/ibcs-pnl-tree/). | ✓ | ✓ | [Releases](../../releases?q=ibcs-pnl-tree&expanded=true) |
 | QRS Rule Advisor | Analyses the security rules of Qlik Sense Enterprise on Windows and gives optimisation advice (read-only). | – | ✓ | [Releases](../../releases?q=qrs-rule-advisor&expanded=true) |
 | Deprecated Chart Scanner | Finds objects in all apps that Qlik will deprecate in May 2027 (read-only). | – | ✓ | [Releases](../../releases?q=deprecated-chart-scanner&expanded=true) |
 
