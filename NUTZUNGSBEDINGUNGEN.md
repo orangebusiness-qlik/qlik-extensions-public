@@ -1,12 +1,14 @@
 # Nutzungsbedingungen und Haftungsausschluss / Terms of Use and Disclaimer
 
-Stand / Version: 2026-12-02
+Stand / Version: 2026-12-07
 
 (c) Orange Business Digital Switzerland AG. Alle Rechte vorbehalten. / All rights reserved.
 
 [English version below](#english)
 
 ## Deutsch
+
+Diese Bedingungen gelten für alle von der Orange Business Digital Switzerland AG bereitgestellten Qlik-Extensions und Tools (nachfolgend "Extension").
 
 Mit dem Herunterladen, der Installation oder der Nutzung der Extension akzeptiert die nutzende Person bzw. das Unternehmen, für das sie handelt ("Nutzer"), die folgenden Bedingungen. Wer nicht einverstanden ist, darf die Extension nicht herunterladen, installieren oder nutzen.
 
@@ -55,6 +57,8 @@ Diese Bedingungen liegen auf Deutsch und Englisch vor. Bei Abweichungen gilt die
 Es gilt ausschliesslich Schweizer Recht unter Ausschluss des UN-Kaufrechts (CISG). Ausschliesslicher Gerichtsstand ist Bern, Schweiz, soweit kein zwingender Gerichtsstand entgegensteht.
 
 ## English
+
+These terms apply to all Qlik extensions and tools provided by Orange Business Digital Switzerland AG (hereinafter "extension").
 
 By downloading, installing or using the extension, the person using it or the company on whose behalf that person acts ("User") accepts the following terms. Anyone who does not agree must not download, install or use the extension.
 

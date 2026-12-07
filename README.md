@@ -22,6 +22,14 @@
 | QRS Rule Advisor | Analyses the security rules of Qlik Sense Enterprise on Windows and gives optimisation advice (read-only). | – | ✓ | [Releases](../../releases?q=qrs-rule-advisor&expanded=true) |
 | Deprecated Chart Scanner | Finds objects in all apps that Qlik will deprecate in May 2027 (read-only). | – | ✓ | [Releases](../../releases?q=deprecated-chart-scanner&expanded=true) |
 
+## Tools
+
+Standalone tools (no extension), e.g. HTML pages for administrators.
+
+| Tool | Description | Qlik Cloud | Client-managed | Download |
+| --- | --- | :---: | :---: | --- |
+| Engine Live Monitor | Read-only live monitor of the Qlik engine (healthcheck): CPU, memory, cache, sessions, loaded apps, history and CSV export. Installation: unzip, upload only the HTML file to a content library in the QMC (read access for administrators only), open it in the browser. | – | ✓ | [Releases](../../releases?q=obds-engine-monitor&expanded=true) |
+
 ## Screenshots
 
 All data in the screenshots is fictional.
