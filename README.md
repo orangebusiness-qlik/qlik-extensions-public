@@ -28,7 +28,7 @@ Standalone tools (no extension), e.g. HTML pages for administrators.
 
 | Tool | Description | Qlik Cloud | Client-managed | Download |
 | --- | --- | :---: | :---: | --- |
-| Engine Live Monitor | Read-only live monitor of the Qlik engine (healthcheck): CPU, memory, cache, sessions, loaded apps, history and CSV export. Installation: unzip, upload only the HTML file to a content library in the QMC (read access for administrators only), open it in the browser. | – | ✓ | [Releases](../../releases?q=obds-engine-monitor&expanded=true) |
+| Engine Live Monitor | Read-only live monitor of the Qlik engine (healthcheck): CPU, memory, cache, sessions, loaded apps, history and CSV export (German user interface). Installation: unzip, upload only the HTML file to a content library in the QMC (read access for administrators only), open it in the browser. | – | ✓ | [Releases](../../releases?q=obds-engine-monitor&expanded=true) |
 
 ## Screenshots
 
@@ -76,6 +76,12 @@ Income statement with expandable account groups, plan, actual and forecast.
 
 ![P&L Tree (IBCS-style)](screenshots/ibcs-pnl-tree.png)
 
+
+### Engine Live Monitor
+
+Normal operation with example values: engine status, memory, cache, sessions and history.
+
+![Engine Live Monitor](screenshots/obds-engine-monitor.png)
 
 ## Installation
 
