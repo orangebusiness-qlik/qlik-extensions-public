@@ -16,7 +16,6 @@
 | Time Series (IBCS-style) | IBCS-style time series: AC/FC columns against PY or PL with integrated variance charts. | ✓ | ✓ | [Releases](../../releases?q=ibcs-timeseries&expanded=true) |
 | Variance Table (IBCS-style) | IBCS-style variance table: AC vs. PY/PL/FC with variance bars and pins. | ✓ | ✓ | [Releases](../../releases?q=ibcs-variance-table&expanded=true) |
 | Waterfall (IBCS-style) | IBCS-style waterfall: variance bridge (PY to AC) or calculation waterfall. | ✓ | ✓ | [Releases](../../releases?q=ibcs-waterfall&expanded=true) |
-| OBDS Quick Edit | Lists all fields, expressions, variables and master items of an app and lets you bulk-edit them with preview, undo and backup. | ✓ | ✓ | [Releases](../../releases?q=obds-quick-edit&expanded=true) |
 | App Exporter | Exports the load script, data sources and targets, data model, variables, master items, sheets, connections and a full app documentation. | ✓ | ✓ | [Releases](../../releases?q=qs-app-exporter&expanded=true) |
 | Unused Fields Analyzer | Finds fields and master items that are not used anywhere in the app. | ✓ | ✓ | [Releases](../../releases?q=unused-fields-analyzer&expanded=true) |
 | QRS Rule Advisor | Analyses the security rules of Qlik Sense Enterprise on Windows and gives optimisation advice (read-only). | – | ✓ | [Releases](../../releases?q=qrs-rule-advisor&expanded=true) |
@@ -57,12 +56,6 @@ Calculation waterfall from revenue to net profit with subtotals.
 Net profit per month: actuals, forecast and previous year with absolute and relative variances.
 
 ![Time Series (IBCS-style)](screenshots/ibcs-timeseries.png)
-
-### OBDS Quick Edit
-
-Expressions tab: every expression of the app in one list, ready for bulk edits.
-
-![OBDS Quick Edit](screenshots/obds-quick-edit.png)
 
 ### App Exporter
 
